@@ -202,7 +202,9 @@ class ClipForgeApiTests(unittest.TestCase):
     def test_health_check_and_expired_session_cleanup(self):
         health = self.client.get("/healthz")
         self.assertEqual(health.status_code, 200)
-        self.assertEqual(health.json, {"status": "ok"})
+        self.assertEqual(health.json["status"], "ok")
+        self.assertEqual(health.json["commit"], "local")
+        self.assertEqual(health.json["yt_dlp"], clipforge.yt_dlp.version.__version__)
 
         job = clipforge.create_job("old.mp4", 30, "fast")
         job["created_at"] -= clipforge.SESSION_TTL_SECONDS + 1

@@ -658,7 +658,12 @@ def index():
 
 @app.get("/healthz")
 def health_check():
-    return jsonify(status="ok")
+    commit = os.environ.get("RENDER_GIT_COMMIT", "local")
+    return jsonify(
+        status="ok",
+        commit=commit[:12],
+        yt_dlp=(yt_dlp.version.__version__ if yt_dlp is not None else None),
+    )
 
 
 @app.before_request

@@ -45,13 +45,13 @@ The `yt-dlp[default,curl-cffi]` requirement installs yt-dlp's companion challeng
 
 ## Deploy to Render with Docker
 
-The root `Dockerfile` uses the official Node.js 22 image and installs Python, FFmpeg/FFprobe, and the Python requirements. This gives yt-dlp the JavaScript runtime it requires for YouTube extraction. The image runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs). `/healthz` returns a small JSON health response for Render checks.
+The root `Dockerfile` uses the official Node.js 22 image and installs Python, FFmpeg/FFprobe, and the Python requirements. This gives yt-dlp the JavaScript runtime it requires for YouTube extraction. The image runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs). `/healthz` returns a JSON health response with the deployed commit and yt-dlp version, which is useful for confirming a Render deploy.
 
 1. Push this project to your GitHub repository, including `Dockerfile`, `.dockerignore`, `requirements.txt`, and this README.
 2. In Render, choose **New → Web Service**, connect the intended GitHub repository and branch, and select **Docker** as the runtime. Leave the root directory blank if `Dockerfile` is in the repository root.
 3. In **Advanced**, set the health check path to `/healthz`. Render builds the image and starts Gunicorn from the Dockerfile; no `start.bat` or separate start command is needed.
 4. The default upload limit is 512 MB. Set `CLIPFORGE_MAX_UPLOAD_MB` in the service environment to change it and `CLIPFORGE_SESSION_TTL_HOURS` to change session retention (default 24 hours). `PORT` is managed by Render; do not hard-code it.
-5. Create the service, wait for the Docker build and deploy to finish, then open the Render-provided URL. Confirm `/healthz` returns `{"status":"ok"}`.
+5. Create the service, wait for the Docker build and deploy to finish, then open the Render-provided URL. Confirm `/healthz` returns `{"status":"ok","commit":"...","yt_dlp":"..."}` and check that the commit matches the deployed commit shown on Render.
 
 Uploads and generated clips are stored under `CLIPFORGE_DATA_DIR` (`/tmp/clipforge` in the image). Render's container filesystem is ephemeral, so files can be lost when an instance restarts or redeploys. To retain files on Render, attach a persistent disk mounted at `/var/data` and set `CLIPFORGE_DATA_DIR=/var/data/clipforge`. **ClipForge keeps its job/session registry in process memory**, so a restart still ends active sessions and their old download links, even when a disk preserves the underlying files. Incoming requests prune completed and failed sessions older than 24 hours by default; set `CLIPFORGE_SESSION_TTL_HOURS` to change this. Use **Clear session** to remove files sooner.
 
