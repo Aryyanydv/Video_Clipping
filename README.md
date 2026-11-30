@@ -43,6 +43,29 @@ If you prefer not to edit `PATH`, set `FFMPEG_PATH` and `FFPROBE_PATH` to the fu
 The application binds to `127.0.0.1` and is intended for local use. It does not expose a public server.
 The `yt-dlp[default]` requirement installs yt-dlp's companion challenge scripts. ClipForge detects a supported Node.js or Deno runtime for YouTube extraction; restart the app after installing either runtime.
 
+## Deploy to Render with Docker
+
+The root `Dockerfile` installs FFmpeg/FFprobe from Debian packages, installs the Python requirements, and runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs).
+
+1. Push this project to your GitHub repository, including `Dockerfile`, `.dockerignore`, `requirements.txt`, and this README.
+2. In Render, choose **New → Web Service**, connect the intended GitHub repository and branch, and select **Docker** as the runtime. Leave the root directory blank if `Dockerfile` is in the repository root.
+3. Create the service. Render will build the image and start Gunicorn; no `start.bat` or separate start command is needed.
+4. Optionally set `CLIPFORGE_MAX_UPLOAD_MB` in the service's environment. `PORT` is managed by Render; do not hard-code it.
+5. Deploy and open the Render-provided URL.
+
+Uploads and generated clips are stored under `CLIPFORGE_DATA_DIR` (`/tmp/clipforge` in the image). Render's container filesystem is ephemeral, so files can be lost when an instance restarts or redeploys. To retain files on Render, attach a persistent disk mounted at `/var/data` and set `CLIPFORGE_DATA_DIR=/var/data/clipforge`. **ClipForge keeps its job/session registry in process memory**, so a restart still ends active sessions and their old download links, even when a disk preserves the underlying files. Download completed clips before restarting or redeploying, and use **Clear session** to remove files.
+
+Gunicorn is configured with one worker and multiple threads because job state is held in memory and processing runs in background threads. Increasing the worker count would make job status and downloads inconsistent across workers. This configuration is suitable for a single Render instance; it is not a multi-instance/shared-job architecture.
+
+### Test the Docker image locally
+
+```sh
+docker build -t clipforge .
+docker run --rm -p 10000:10000 -e PORT=10000 clipforge
+```
+
+Open [http://localhost:10000](http://localhost:10000). FFmpeg and FFprobe are installed in the image. Add `-v clipforge-data:/tmp/clipforge` to `docker run` if you want a named local volume for the session files.
+
 ## Use
 
 - Select **Video URL** for a public HTTPS YouTube or youtu.be URL, or **Upload a file** for a local MP4, MOV, MKV, AVI, or WebM file.

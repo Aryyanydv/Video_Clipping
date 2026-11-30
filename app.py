@@ -23,8 +23,9 @@ except ImportError:
 
 
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_DIR = BASE_DIR / "uploads"
-OUTPUT_DIR = BASE_DIR / "output"
+DATA_DIR = Path(os.environ.get("CLIPFORGE_DATA_DIR", str(BASE_DIR)))
+UPLOAD_DIR = DATA_DIR / "uploads"
+OUTPUT_DIR = DATA_DIR / "output"
 
 
 def add_windows_winget_tools_to_path():
