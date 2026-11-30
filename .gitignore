@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.clipforge.lock
+uploads/*
+!uploads/.gitkeep
+output/*
+!output/.gitkeep
