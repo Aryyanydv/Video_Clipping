@@ -45,7 +45,7 @@ The `yt-dlp[default]` requirement installs yt-dlp's companion challenge scripts.
 
 ## Deploy to Render with Docker
 
-The root `Dockerfile` installs FFmpeg/FFprobe from Debian packages, installs the Python requirements, and runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs).
+The root `Dockerfile` uses the official Node.js 22 image and installs Python, FFmpeg/FFprobe, and the Python requirements. This gives yt-dlp the JavaScript runtime it requires for YouTube extraction. The image runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs).
 
 1. Push this project to your GitHub repository, including `Dockerfile`, `.dockerignore`, `requirements.txt`, and this README.
 2. In Render, choose **New → Web Service**, connect the intended GitHub repository and branch, and select **Docker** as the runtime. Leave the root directory blank if `Dockerfile` is in the repository root.
