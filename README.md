@@ -83,6 +83,7 @@ The upload limit defaults to 2048 MB. Set `CLIPFORGE_MAX_UPLOAD_MB` to a positiv
 - **FFmpeg/FFprobe not found:** Install FFmpeg, add its `bin` directory to `PATH`, and restart the terminal and app. Verify both `ffmpeg -version` and `ffprobe -version`.
 - **Python or pip not found:** Reinstall Python 3.10+ with the PATH option enabled, then reopen the terminal.
 - **URL download fails:** Only public YouTube and youtu.be URLs are accepted. Check that the video is accessible without signing in and that downloading is permitted. Some videos may be unavailable to yt-dlp or blocked by their publisher.
+- **YouTube player-response error:** ClipForge requires yt-dlp 2026.11.23 or newer for current YouTube extraction fixes. The installed version is logged at startup and included in URL download errors; redeploy after changing `requirements.txt`.
 - **JavaScript runtime warning:** Install Node.js 22+ or Deno 2.3+, restart ClipForge, and run `python -m pip install -r requirements.txt` to install yt-dlp's default challenge-solver dependency. URL failures now include yt-dlp's specific reason (for example unavailable video, sign-in restriction, or rate limit).
 - **Upload rejected:** Confirm the file extension is supported and the file is within the configured upload limit. FFprobe must be able to read a valid video stream.
 - **Precise processing is slow:** Re-encoding is CPU-intensive. Choose Fast mode when approximate keyframe-based boundaries are acceptable.

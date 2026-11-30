@@ -62,6 +62,8 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 app.config["JSON_SORT_KEYS"] = False
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("clipforge")
+if yt_dlp is not None:
+    logger.info("yt-dlp version %s", yt_dlp.version.__version__)
 
 jobs = {}
 jobs_lock = threading.RLock()
@@ -324,7 +326,7 @@ def download_video(job, url, quality="faster"):
             )
             if attempt_index + 1 >= len(attempts) or not retryable_stream_error:
                 raise ProcessingError(
-                    f"yt-dlp could not download this video: {detail}"
+                    f"yt-dlp {yt_dlp.version.__version__} could not download this video: {detail}"
                 ) from exc
             update_job(
                 job["id"],
