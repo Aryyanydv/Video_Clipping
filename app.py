@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import zipfile
 from pathlib import Path
@@ -51,8 +52,11 @@ ALLOWED_URL_HOSTS = {
 PRESET_DURATIONS = {15, 30, 45, 60, 90, 120}
 MAX_CUSTOM_DURATION = 3600
 JOB_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
-MAX_UPLOAD_MB = int(os.environ.get("CLIPFORGE_MAX_UPLOAD_MB", "2048"))
+MAX_UPLOAD_MB = int(os.environ.get("CLIPFORGE_MAX_UPLOAD_MB", "512"))
 MAX_UPLOAD_MB = max(1, MAX_UPLOAD_MB)
+SESSION_TTL_HOURS = max(1, int(os.environ.get("CLIPFORGE_SESSION_TTL_HOURS", "24")))
+SESSION_TTL_SECONDS = SESSION_TTL_HOURS * 60 * 60
+CLEANUP_INTERVAL_SECONDS = 5 * 60
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -67,6 +71,8 @@ if yt_dlp is not None:
 
 jobs = {}
 jobs_lock = threading.RLock()
+cleanup_lock = threading.Lock()
+last_cleanup_at = 0
 
 
 class ProcessingError(Exception):
@@ -541,10 +547,67 @@ def create_job(source_name, clip_duration, mode, aspect="original", segment=None
         "clips": [],
         "error": None,
         "archive": None,
+        "created_at": time.time(),
     }
     with jobs_lock:
         jobs[job_id] = job
     return job
+
+
+def cleanup_expired_sessions(now=None):
+    """Remove expired session files and abandoned directories safely."""
+    global last_cleanup_at
+    now = time.time() if now is None else now
+    if now - last_cleanup_at < CLEANUP_INTERVAL_SECONDS:
+        return
+    with cleanup_lock:
+        if now - last_cleanup_at < CLEANUP_INTERVAL_SECONDS:
+            return
+        last_cleanup_at = now
+
+        with jobs_lock:
+            active_ids = {
+                job_id for job_id, job in jobs.items()
+                if job["status"] in {"queued", "downloading", "processing", "deleting"}
+            }
+            expired_ids = {
+                job_id for job_id, job in jobs.items()
+                if job_id not in active_ids
+                and now - job.get("created_at", now) >= SESSION_TTL_SECONDS
+            }
+
+        # Include orphaned directories left behind by a process restart. Only
+        # touch direct child directories named with our generated job IDs.
+        candidate_ids = set(expired_ids)
+        for root in (UPLOAD_DIR, OUTPUT_DIR):
+            try:
+                for path in root.iterdir():
+                    if (
+                        path.is_dir()
+                        and not path.is_symlink()
+                        and JOB_ID_PATTERN.fullmatch(path.name)
+                        and now - path.stat().st_mtime >= SESSION_TTL_SECONDS
+                    ):
+                        candidate_ids.add(path.name)
+            except OSError:
+                logger.exception("Could not inspect ClipForge session storage at %s", root)
+
+        for job_id in candidate_ids - active_ids:
+            for root in (UPLOAD_DIR, OUTPUT_DIR):
+                path = root / job_id
+                try:
+                    if path.is_dir() and not path.is_symlink():
+                        shutil.rmtree(path)
+                except OSError:
+                    logger.exception("Could not expire ClipForge session %s", job_id)
+                    break
+            else:
+                with jobs_lock:
+                    job = jobs.get(job_id)
+                    if job is not None and job["status"] not in {
+                        "queued", "downloading", "processing", "deleting"
+                    }:
+                        jobs.pop(job_id, None)
 
 
 def public_job(job):
@@ -586,6 +649,16 @@ def submit_job(job, worker, *args):
 @app.get("/")
 def index():
     return render_template("index.html", max_upload_mb=MAX_UPLOAD_MB)
+
+
+@app.get("/healthz")
+def health_check():
+    return jsonify(status="ok")
+
+
+@app.before_request
+def expire_old_sessions():
+    cleanup_expired_sessions()
 
 
 @app.post("/api/jobs/upload")

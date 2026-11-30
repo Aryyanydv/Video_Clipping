@@ -41,19 +41,19 @@ If you prefer not to edit `PATH`, set `FFMPEG_PATH` and `FFPROBE_PATH` to the fu
 4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser. Keep the terminal window open while using the app; press Ctrl+C to stop it.
 
 The application binds to `127.0.0.1` and is intended for local use. It does not expose a public server.
-The `yt-dlp[default]` requirement installs yt-dlp's companion challenge scripts. ClipForge detects a supported Node.js or Deno runtime for YouTube extraction; restart the app after installing either runtime.
+The `yt-dlp[default,curl-cffi]` requirement installs yt-dlp's companion challenge scripts and browser-like HTTP support. ClipForge detects a supported Node.js or Deno runtime for YouTube extraction; restart the app after installing either runtime.
 
 ## Deploy to Render with Docker
 
-The root `Dockerfile` uses the official Node.js 22 image and installs Python, FFmpeg/FFprobe, and the Python requirements. This gives yt-dlp the JavaScript runtime it requires for YouTube extraction. The image runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs).
+The root `Dockerfile` uses the official Node.js 22 image and installs Python, FFmpeg/FFprobe, and the Python requirements. This gives yt-dlp the JavaScript runtime it requires for YouTube extraction. The image runs the Flask `app` object from `app.py` with Gunicorn. Render provides the `PORT` environment variable; the container binds Gunicorn to `0.0.0.0:$PORT` (default `10000` for local Docker runs). `/healthz` returns a small JSON health response for Render checks.
 
 1. Push this project to your GitHub repository, including `Dockerfile`, `.dockerignore`, `requirements.txt`, and this README.
 2. In Render, choose **New → Web Service**, connect the intended GitHub repository and branch, and select **Docker** as the runtime. Leave the root directory blank if `Dockerfile` is in the repository root.
-3. Create the service. Render will build the image and start Gunicorn; no `start.bat` or separate start command is needed.
-4. Optionally set `CLIPFORGE_MAX_UPLOAD_MB` in the service's environment. `PORT` is managed by Render; do not hard-code it.
-5. Deploy and open the Render-provided URL.
+3. In **Advanced**, set the health check path to `/healthz`. Render builds the image and starts Gunicorn from the Dockerfile; no `start.bat` or separate start command is needed.
+4. The default upload limit is 512 MB. Set `CLIPFORGE_MAX_UPLOAD_MB` in the service environment to change it and `CLIPFORGE_SESSION_TTL_HOURS` to change session retention (default 24 hours). `PORT` is managed by Render; do not hard-code it.
+5. Create the service, wait for the Docker build and deploy to finish, then open the Render-provided URL. Confirm `/healthz` returns `{"status":"ok"}`.
 
-Uploads and generated clips are stored under `CLIPFORGE_DATA_DIR` (`/tmp/clipforge` in the image). Render's container filesystem is ephemeral, so files can be lost when an instance restarts or redeploys. To retain files on Render, attach a persistent disk mounted at `/var/data` and set `CLIPFORGE_DATA_DIR=/var/data/clipforge`. **ClipForge keeps its job/session registry in process memory**, so a restart still ends active sessions and their old download links, even when a disk preserves the underlying files. Download completed clips before restarting or redeploying, and use **Clear session** to remove files.
+Uploads and generated clips are stored under `CLIPFORGE_DATA_DIR` (`/tmp/clipforge` in the image). Render's container filesystem is ephemeral, so files can be lost when an instance restarts or redeploys. To retain files on Render, attach a persistent disk mounted at `/var/data` and set `CLIPFORGE_DATA_DIR=/var/data/clipforge`. **ClipForge keeps its job/session registry in process memory**, so a restart still ends active sessions and their old download links, even when a disk preserves the underlying files. Incoming requests prune completed and failed sessions older than 24 hours by default; set `CLIPFORGE_SESSION_TTL_HOURS` to change this. Use **Clear session** to remove files sooner.
 
 Gunicorn is configured with one worker and multiple threads because job state is held in memory and processing runs in background threads. Increasing the worker count would make job status and downloads inconsistent across workers. This configuration is suitable for a single Render instance; it is not a multi-instance/shared-job architecture.
 
@@ -64,7 +64,7 @@ docker build -t clipforge .
 docker run --rm -p 10000:10000 -e PORT=10000 clipforge
 ```
 
-Open [http://localhost:10000](http://localhost:10000). FFmpeg and FFprobe are installed in the image. Add `-v clipforge-data:/tmp/clipforge` to `docker run` if you want a named local volume for the session files.
+Open [http://localhost:10000](http://localhost:10000). FFmpeg and FFprobe are installed in the image. Add `-v clipforge-data:/tmp/clipforge` to `docker run` if you want a named local volume for the session files. Check [http://localhost:10000/healthz](http://localhost:10000/healthz) for the service health response.
 
 ## Use
 
@@ -76,7 +76,7 @@ Open [http://localhost:10000](http://localhost:10000). FFmpeg and FFprobe are in
 - Choose **Fast** for stream-copy splitting, which is quick but may align clip boundaries to keyframes. Choose **Precise** to re-encode with H.264/AAC for more accurate boundaries and broad MP4 compatibility. Fast mode automatically re-encodes a clip if stream-copy output fails.
 - When processing finishes, download clips individually or use **Download all (.zip)**. Use **Clear session** to remove the job's source, clips, and archive.
 
-The upload limit defaults to 2048 MB. Set `CLIPFORGE_MAX_UPLOAD_MB` to a positive number before starting the server to change it. `PORT` changes the local HTTP port (default `5000`).
+The upload limit defaults to 512 MB. Set `CLIPFORGE_MAX_UPLOAD_MB` to a positive number before starting the server to change it. `PORT` changes the local HTTP port (default `5000`).
 
 ## Troubleshooting
 

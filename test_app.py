@@ -196,6 +196,29 @@ class ClipForgeApiTests(unittest.TestCase):
         response = self.client.delete(f"/api/jobs/{job['id']}")
         self.assertEqual(response.status_code, 409)
 
+    def test_health_check_and_expired_session_cleanup(self):
+        health = self.client.get("/healthz")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json, {"status": "ok"})
+
+        job = clipforge.create_job("old.mp4", 30, "fast")
+        job["created_at"] -= clipforge.SESSION_TTL_SECONDS + 1
+        previous_cleanup = clipforge.last_cleanup_at
+        try:
+            clipforge.last_cleanup_at = 0
+            clipforge.cleanup_expired_sessions()
+            self.assertIn(job["id"], clipforge.jobs)
+
+            clipforge.update_job(job["id"], status="completed")
+            clipforge.last_cleanup_at = 0
+            clipforge.cleanup_expired_sessions()
+        finally:
+            clipforge.last_cleanup_at = previous_cleanup
+
+        self.assertNotIn(job["id"], clipforge.jobs)
+        self.assertFalse((self.upload_dir / job["id"]).exists())
+        self.assertFalse((self.output_dir / job["id"]).exists())
+
     def test_url_job_preserves_selected_range_settings(self):
         def capture_job(job, _worker, *_args):
             from flask import jsonify

@@ -3,7 +3,8 @@ FROM node:22-bookworm-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    CLIPFORGE_DATA_DIR=/tmp/clipforge
+    CLIPFORGE_DATA_DIR=/tmp/clipforge \
+    TMPDIR=/tmp/clipforge/tmp
 
 WORKDIR /app
 
@@ -13,12 +14,13 @@ RUN apt-get update \
 
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
+RUN mkdir -p "$TMPDIR"
 
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --pre -r requirements.txt
 
 COPY . .
-RUN mkdir -p "$CLIPFORGE_DATA_DIR"
+RUN mkdir -p "$CLIPFORGE_DATA_DIR/uploads" "$CLIPFORGE_DATA_DIR/output"
 
 EXPOSE 10000
 
