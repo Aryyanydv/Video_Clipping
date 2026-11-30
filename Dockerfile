@@ -17,7 +17,7 @@ ENV PATH="/opt/venv/bin:${PATH}"
 RUN mkdir -p "$TMPDIR"
 
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir --pre -r requirements.txt
+RUN python -m pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 RUN mkdir -p "$CLIPFORGE_DATA_DIR/uploads" "$CLIPFORGE_DATA_DIR/output"

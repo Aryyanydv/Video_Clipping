@@ -19,8 +19,10 @@ from werkzeug.utils import secure_filename
 
 try:
     import yt_dlp
+    from yt_dlp.networking.impersonate import ImpersonateTarget
 except ImportError:
     yt_dlp = None
+    ImpersonateTarget = None
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -291,7 +293,10 @@ def download_video(job, url, quality="faster"):
         "no_warnings": True,
         # Use Chrome's TLS fingerprint where supported. Some video hosts apply
         # stricter checks to Python's default HTTP fingerprint.
-        "impersonate": "chrome",
+        "impersonate": (
+            ImpersonateTarget.from_str("chrome")
+            if ImpersonateTarget is not None else None
+        ),
         # A user-configured outbound proxy can route around a blocked hosting IP.
         # Keep the proxy URL in the environment so credentials never enter source.
         "proxy": os.environ.get("YTDLP_PROXY") or None,

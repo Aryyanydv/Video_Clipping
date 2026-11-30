@@ -184,11 +184,14 @@ class ClipForgeApiTests(unittest.TestCase):
                  clipforge.yt_dlp,
                  "YoutubeDL",
                  side_effect=RuntimeError("HTTP Error 403 while fetching format"),
-             ):
+             ) as youtube_dl:
             with self.assertRaisesRegex(
                 clipforge.ProcessingError, "HTTP Error 403"
             ):
                 clipforge.download_video(job, "https://youtu.be/example")
+        options = youtube_dl.call_args.args[0]
+        self.assertIsInstance(options["impersonate"], clipforge.ImpersonateTarget)
+        self.assertEqual(str(options["impersonate"]), "chrome")
 
     def test_unknown_job_and_busy_job_cleanup_are_rejected(self):
         self.assertEqual(self.client.get("/api/jobs/not-a-job").status_code, 404)
