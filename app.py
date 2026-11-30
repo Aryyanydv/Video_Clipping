@@ -320,6 +320,18 @@ def download_video(job, url, quality="faster"):
             last_error = exc
             detail = describe_download_error(exc)
             logger.warning("Video URL download attempt failed for job %s: %s", job["id"], detail)
+            if (
+                "failed to extract any player response" in detail.lower()
+                or "http error 403" in detail.lower()
+                or "http error 429" in detail.lower()
+            ):
+                detail += (
+                    " YouTube is not returning a player response to this server. "
+                    "This is commonly caused by YouTube blocking or rate-limiting "
+                    "the server's network, and updating yt-dlp cannot bypass that. "
+                    "Try ClipForge on your own computer, or download the video "
+                    "there and upload the file here."
+                )
             retryable_stream_error = any(
                 marker in detail.lower()
                 for marker in ("timed out", "connectionreseterror", "connection broken")
