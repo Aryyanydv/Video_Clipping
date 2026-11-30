@@ -283,6 +283,12 @@ def download_video(job, url, quality="faster"):
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        # Use Chrome's TLS fingerprint where supported. Some video hosts apply
+        # stricter checks to Python's default HTTP fingerprint.
+        "impersonate": "chrome",
+        # A user-configured outbound proxy can route around a blocked hosting IP.
+        # Keep the proxy URL in the environment so credentials never enter source.
+        "proxy": os.environ.get("YTDLP_PROXY") or None,
         # YouTube connections can reset intermittently; back off and retry
         # extraction and media requests before reporting a failed download.
         "socket_timeout": 90,
